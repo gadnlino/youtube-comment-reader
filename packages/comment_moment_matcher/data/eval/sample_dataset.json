@@ -1,0 +1,42 @@
+[
+  {
+    "shared_transcripts": {
+      "demo1": [
+        {"text": "Welcome to the channel today we talk about databases", "start": 0, "duration": 8},
+        {"text": "We accidentally ran the migration against production", "start": 500, "duration": 10},
+        {"text": "The production database example was hilarious", "start": 512, "duration": 12},
+        {"text": "Later we discuss transformers and long sequences", "start": 1000, "duration": 15},
+        {"text": "Unlike recurrent networks transformers handle parallel processing", "start": 1030, "duration": 20},
+        {"text": "Thanks for watching please subscribe", "start": 2000, "duration": 8}
+      ]
+    }
+  },
+  {
+    "video_id": "demo1",
+    "comment": "The production database example was hilarious",
+    "label_type": "semantic",
+    "expected_start_sec": 512
+  },
+  {
+    "video_id": "demo1",
+    "comment": "4:32 this was hilarious",
+    "label_type": "explicit",
+    "expected_start_sec": 272
+  },
+  {
+    "video_id": "demo1",
+    "comment": "I completely agree that transformers handle long sequences better",
+    "label_type": "semantic",
+    "expected_start_sec": 1030
+  },
+  {
+    "video_id": "demo1",
+    "comment": "Exactly!",
+    "label_type": "no_match"
+  },
+  {
+    "video_id": "demo1",
+    "comment": "The graph he showed here is completely wrong",
+    "label_type": "visual"
+  }
+]

@@ -10,6 +10,8 @@ class CommentWidget extends StatefulWidget {
   final int level; // Depth level for indentation
   final bool favorited;
   final void Function()? onFavoriteTap;
+  final String? momentTimestamp;
+  final VoidCallback? onMomentTap;
 
   const CommentWidget(
       {super.key,
@@ -17,7 +19,9 @@ class CommentWidget extends StatefulWidget {
       this.replies,
       this.level = 0,
       this.favorited = false,
-      this.onFavoriteTap});
+      this.onFavoriteTap,
+      this.momentTimestamp,
+      this.onMomentTap});
 
   @override
   State<CommentWidget> createState() => _CommentWidgetState();
@@ -87,6 +91,19 @@ class _CommentWidgetState extends State<CommentWidget> {
               const SizedBox(height: 4.0),
               Text(HtmlUnescape().convert(widget.comment.snippet.textOriginal),
                   style: textTheme.bodyMedium),
+              if (widget.momentTimestamp != null) ...[
+                const SizedBox(height: 4.0),
+                InkWell(
+                  onTap: widget.onMomentTap,
+                  child: Text(
+                    '▶ ${widget.momentTimestamp}',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: appTheme.iconMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 4.0),
               Row(
                 children: [

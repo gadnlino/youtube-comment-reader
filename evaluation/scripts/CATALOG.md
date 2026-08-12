@@ -61,9 +61,12 @@ Estado da verificação: [`VERIFICATION_STATUS.md`](VERIFICATION_STATUS.md)
 | `textblob_classification_report.py` | comparacao-modelos | Relatório de classificação TextBlob | `evaluation/model_comparison/scripts/` | `model_comparison/results/` |
 | `tfidf_logistic_classification_report.py` | comparacao-modelos | Relatório TF-IDF + Regressão Logística | `evaluation/model_comparison/scripts/` | `model_comparison/results/` |
 | `vader_classification_report.py` | comparacao-modelos | Relatório de classificação VADER | `evaluation/model_comparison/scripts/` | `model_comparison/results/` |
-| `deploy-with-sentiment.sh` | implantacao | Deploy completo do backend (Docker + ECR + CDK) | `infra/` | `n/a` |
+| `deploy-all.sh` | implantacao | Build/push de todas as imagens Docker + CDK com ambos digests | `infra/` | `n/a` |
+| `deploy-with-sentiment.sh` | implantacao | Deploy só sentimento (Docker + ECR + CDK) | `infra/` | `n/a` |
+| `deploy-with-matcher.sh` | implantacao | Deploy só comment moment matcher (Docker + ECR digest + CDK) | `infra/` | `n/a` |
 
-Script arquivado (só build/push): `infra/archive/build-and-push-sentiment-image.sh` — use `deploy-with-sentiment.sh` ou `npm run deploy:dev`.
+Preferido: `npm run deploy:dev` / `npm run deploy:all` → `infra/deploy-all.sh`.  
+Arquivado (só build/push sentimento): `infra/archive/build-and-push-sentiment-image.sh`.
 
 ## Localizações anteriores
 

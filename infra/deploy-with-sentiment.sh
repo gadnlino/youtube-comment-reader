@@ -134,9 +134,20 @@ echo ""
 # Export digest for CDK to use
 export IMAGE_DIGEST
 
+SKIP_CDK=${SKIP_CDK:-0}
+
 # ============================================================================
-# STEP 6: Deploy CDK Stack
+# STEP 6: Deploy CDK Stack (optional)
 # ============================================================================
+if [ "$SKIP_CDK" = "1" ]; then
+    echo -e "${YELLOW}━━━ Step 6/6: Skipping CDK (SKIP_CDK=1) ━━━${NC}"
+    echo "   Export for later deploy:"
+    echo "   export IMAGE_DIGEST=$IMAGE_DIGEST"
+    echo ""
+    echo -e "${GREEN}✨ Sentiment image ready. Run cdk deploy with IMAGE_DIGEST set.${NC}"
+    exit 0
+fi
+
 echo -e "${BLUE}━━━ Step 6/6: Deploying CDK Stack ━━━${NC}"
 echo -e "${YELLOW}   Using image digest: $IMAGE_DIGEST${NC}"
 

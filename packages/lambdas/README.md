@@ -25,7 +25,9 @@ npm install
 npm run deploy:dev
 ```
 
-Isto executa [`../../infra/deploy-with-sentiment.sh`](../../infra/deploy-with-sentiment.sh) (build Docker, push ECR, `cdk deploy`).
+Isto executa [`../../infra/deploy-all.sh`](../../infra/deploy-all.sh) (build/push de todas as imagens Docker, digests ECR, um `cdk deploy`).
+
+Alternativas: `npm run deploy:sentiment` / `npm run deploy:matcher`.
 
 ## Ver também
 

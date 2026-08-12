@@ -7,7 +7,10 @@
     "build": "tsc",
     "watch": "tsc -w",
     "cdk": "cdk",
-    "deploy:dev": "bash infra/deploy-with-sentiment.sh"
+    "deploy:dev": "bash infra/deploy-all.sh",
+    "deploy:all": "bash infra/deploy-all.sh",
+    "deploy:sentiment": "bash infra/deploy-with-sentiment.sh",
+    "deploy:matcher": "bash infra/deploy-with-matcher.sh"
   },
   "author": {
     "name": "Aleksandar Simovic <alexander.simovic@gmail.com>",

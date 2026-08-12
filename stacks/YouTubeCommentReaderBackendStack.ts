@@ -9,6 +9,7 @@ import { join } from 'path';
 import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import * as ecr from 'aws-cdk-lib/aws-ecr';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as uuid from "uuid";
 import { randomInt } from 'crypto';
 import { Environment } from 'aws-cdk-lib';
@@ -150,10 +151,74 @@ export class YouTubeCommentReaderBackendStack extends Stack {
             handler: 'main',
         });
 
+        const transcriptBucketName = `${APP_NAME.toLowerCase()}-transcripts-${envName}`;
+        const transcriptBucket = new s3.Bucket(this, transcriptBucketName, {
+            bucketName: undefined, // let CloudFormation name; avoid global collisions
+            removalPolicy: envName === 'prod' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+            autoDeleteObjects: envName !== 'prod',
+            blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        });
+
+        // Comment moment matcher (CPU Docker Lambda) — build/push image before deploy:
+        // See packages/lambdas/comment_moment_matcher/README.md
+        const matcherEcrRepoName = `${APP_NAME.toLowerCase()}-comment-moment-matcher`;
+        const commentMomentMatcherEcrRepo = ecr.Repository.fromRepositoryName(
+            this,
+            'CommentMomentMatcherEcrRepo',
+            matcherEcrRepoName
+        );
+        const MATCHER_IMAGE_DIGEST =
+            process.env.MATCHER_IMAGE_DIGEST ||
+            process.env.IMAGE_DIGEST ||
+            'sha256:e1ed578a7fa46a0c2d345e077577623f5e02e49c3e178b9a2d0db8d1680d144d';
+
+        const commentMomentMatcherLambdaFunctionName = `${APP_NAME}-commentMomentMatcher`;
+        const commentMomentMatcherLambdaFunction = new Function(this, commentMomentMatcherLambdaFunctionName, {
+            functionName: commentMomentMatcherLambdaFunctionName,
+            code: Code.fromEcrImage(commentMomentMatcherEcrRepo, {
+                tagOrDigest: MATCHER_IMAGE_DIGEST,
+            }),
+            handler: Handler.FROM_IMAGE,
+            runtime: Runtime.FROM_IMAGE,
+            timeout: Duration.minutes(5),
+            memorySize: 2048,
+            environment: {
+                COMMENT_MOMENT_MATCHER_API_KEY: CUSTOM_API_KEY,
+                EMBEDDING_PROVIDER: process.env.EMBEDDING_PROVIDER || 'local',
+                EMBEDDING_MODEL: 'sentence-transformers/all-MiniLM-L6-v2',
+                TRANSCRIPT_BUCKET_NAME: transcriptBucket.bucketName,
+                COMMENT_MOMENT_MATCHING_ENABLED: 'true',
+            },
+        });
+        transcriptBucket.grantReadWrite(commentMomentMatcherLambdaFunction);
+
+        const commentMomentMatcherFunctionUrl = commentMomentMatcherLambdaFunction.addFunctionUrl({
+            authType: lambda.FunctionUrlAuthType.NONE,
+        });
+
+        const transcriptClaimLambdaFunctionName = `${APP_NAME}-transcriptClaim`;
+        const transcriptClaimLambdaFunction = new NodejsFunction(this, transcriptClaimLambdaFunctionName, {
+            ...nodeJsFunctionProps,
+            functionName: transcriptClaimLambdaFunctionName,
+            entry: join(__dirname, '..', lambdaFolder, 'transcriptClaim.ts'),
+            handler: 'main',
+            timeout: Duration.seconds(30),
+            environment: {
+                ...nodeJsFunctionProps.environment,
+                TRANSCRIPT_BUCKET_NAME: transcriptBucket.bucketName,
+                NO_CAPTIONS_COOLDOWN_HOURS: "2",
+                COMMENT_MOMENT_MATCHER_URL: commentMomentMatcherFunctionUrl.url,
+                COMMENT_MOMENT_MATCHER_API_KEY: CUSTOM_API_KEY,
+                COMMENT_MOMENT_MATCHING_ENABLED: 'true',
+            },
+        });
+
         // Grant the Lambda function read access to the DynamoDB table
         dynamoTable.grantReadWriteData(searchVideoLambdaFunction);
         dynamoTable.grantReadWriteData(fetchVideoCommentsLambdaFunction);
         dynamoTable.grantReadWriteData(fetchVideoCommentRepliesLambdaFunction);
+        dynamoTable.grantReadWriteData(transcriptClaimLambdaFunction);
+        transcriptBucket.grantReadWrite(transcriptClaimLambdaFunction);
 
         const listVideos = api.root.addResource('videos');
         listVideos.addMethod('GET', new LambdaIntegration(listVideosLambdaFunction));
@@ -163,13 +228,44 @@ export class YouTubeCommentReaderBackendStack extends Stack {
         searchVideos.addMethod('GET', new LambdaIntegration(searchVideoLambdaFunction));
         addCorsOptions(searchVideos);
 
-        const videoComments = api.root.addResource('video').addResource('comments');
+        const videoResource = api.root.addResource('video');
+        const videoComments = videoResource.addResource('comments');
         videoComments.addMethod('GET', new LambdaIntegration(fetchVideoCommentsLambdaFunction));
         addCorsOptions(videoComments);
 
         const videoCommentReplies = searchVideos.addResource('video').addResource('comment').addResource('replies');
         videoCommentReplies.addMethod('GET', new LambdaIntegration(fetchVideoCommentRepliesLambdaFunction));
         addCorsOptions(videoCommentReplies);
+
+        const transcripts = api.root.addResource('transcripts').addResource('{videoId}');
+        transcripts.addMethod('GET', new LambdaIntegration(transcriptClaimLambdaFunction));
+        transcripts.addMethod('PUT', new LambdaIntegration(transcriptClaimLambdaFunction));
+        addCorsOptions(transcripts);
+        const transcriptClaim = transcripts.addResource('claim');
+        transcriptClaim.addMethod('POST', new LambdaIntegration(transcriptClaimLambdaFunction));
+        addCorsOptions(transcriptClaim);
+        const transcriptRelease = transcripts.addResource('release');
+        transcriptRelease.addMethod('POST', new LambdaIntegration(transcriptClaimLambdaFunction));
+        addCorsOptions(transcriptRelease);
+
+        const matchMomentsLambdaFunctionName = `${APP_NAME}-matchMoments`;
+        const matchMomentsLambdaFunction = new NodejsFunction(this, matchMomentsLambdaFunctionName, {
+            ...nodeJsFunctionProps,
+            functionName: matchMomentsLambdaFunctionName,
+            entry: join(__dirname, '..', lambdaFolder, 'matchMoments.ts'),
+            handler: 'main',
+            timeout: Duration.seconds(60),
+            environment: {
+                ...nodeJsFunctionProps.environment,
+                COMMENT_MOMENT_MATCHER_URL: commentMomentMatcherFunctionUrl.url,
+                COMMENT_MOMENT_MATCHER_API_KEY: CUSTOM_API_KEY,
+                COMMENT_MOMENT_MATCHING_ENABLED: 'true',
+            },
+        });
+
+        const matchMoments = videoResource.addResource('match-moments');
+        matchMoments.addMethod('POST', new LambdaIntegration(matchMomentsLambdaFunction));
+        addCorsOptions(matchMoments);
 
         const warmUpLambdaFunctionName = `${APP_NAME}-WarmUpLambdaFunction`;
 
@@ -178,6 +274,11 @@ export class YouTubeCommentReaderBackendStack extends Stack {
             entry: join(__dirname, '..', 'packages/lambdas/warmup', 'warmup_lambda.ts'),
             timeout: Duration.minutes(10),
             ...nodeJsFunctionProps,
+            environment: {
+                ...nodeJsFunctionProps.environment,
+                COMMENT_MOMENT_MATCHER_URL: commentMomentMatcherFunctionUrl.url,
+                COMMENT_MOMENT_MATCHER_API_KEY: CUSTOM_API_KEY,
+            },
         });
 
         const ruleName = `${APP_NAME}-WarmUpScheduleRule`;
@@ -203,6 +304,16 @@ export class YouTubeCommentReaderBackendStack extends Stack {
         new CfnOutput(this, 'SentimentAnalysisEcrRepositoryUri', {
             value: sentimentAnalysisEcrRepo.repositoryUri,
             description: 'ECR repository URI for sentiment analysis Docker image',
+        });
+
+        new CfnOutput(this, 'CommentMomentMatcherFunctionUrl', {
+            value: commentMomentMatcherFunctionUrl.url,
+            description: 'The URL of the comment moment matcher Lambda function',
+        });
+
+        new CfnOutput(this, 'CommentMomentMatcherEcrRepositoryUri', {
+            value: commentMomentMatcherEcrRepo.repositoryUri,
+            description: 'ECR repository URI for comment moment matcher Docker image',
         });
     }
 }

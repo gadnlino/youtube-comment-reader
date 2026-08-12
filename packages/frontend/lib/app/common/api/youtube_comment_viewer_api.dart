@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:frontend/app/common/exceptions/comments_disabled_exception.dart';
 import 'package:frontend/app/common/models/models.dart';
 import 'package:frontend/app/common/packages/client_http_package.dart';
+import 'package:frontend/app/common/transcript/caption_models.dart';
+import 'package:frontend/app/common/transcript/transcript_claim_orchestrator.dart';
 import 'package:frontend/app/common/values/constants.dart';
 
 class YoutubeCommentViewerApi {
@@ -148,5 +150,93 @@ class YoutubeCommentViewerApi {
       debugPrint(e.toString());
       rethrow;
     }
+  }
+
+  Future<TranscriptStatusResponse> getTranscriptStatus(String videoId) async {
+    final response = await _clientHttp.get(
+      url: "${Constants.apiUrl}/transcripts/$videoId",
+    );
+    if (response.statusCode != null &&
+        response.statusCode! >= 200 &&
+        response.statusCode! <= 299 &&
+        response.data != null) {
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      return TranscriptStatusResponse.fromJson(
+          Map<String, dynamic>.from(data as Map));
+    }
+    throw Exception('Failed to get transcript status');
+  }
+
+  Future<ClaimResult> claimTranscript({
+    required String videoId,
+    required String claimantId,
+    required double durationSec,
+  }) async {
+    final response = await _clientHttp.post(
+      url: "${Constants.apiUrl}/transcripts/$videoId/claim",
+      data: {
+        'claimantId': claimantId,
+        'durationSec': durationSec,
+      },
+    );
+    final data = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
+    return ClaimResult.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<void> releaseTranscript({
+    required String videoId,
+    required String claimantId,
+    required String errorCode,
+  }) async {
+    await _clientHttp.post(
+      url: "${Constants.apiUrl}/transcripts/$videoId/release",
+      data: {
+        'claimantId': claimantId,
+        'errorCode': errorCode,
+      },
+    );
+  }
+
+  Future<void> uploadTranscript({
+    required String videoId,
+    required String claimantId,
+    required List<CaptionSegment> segments,
+    bool isGenerated = false,
+  }) async {
+    await _clientHttp.put(
+      url: "${Constants.apiUrl}/transcripts/$videoId",
+      data: {
+        'claimantId': claimantId,
+        'isGenerated': isGenerated,
+        'segments': segments.map((s) => s.toJson()).toList(),
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> matchMoments({
+    required String videoId,
+    required List<Map<String, String?>> comments,
+  }) async {
+    final response = await _clientHttp.post(
+      url: "${Constants.apiUrl}/video/match-moments",
+      data: {
+        'videoId': videoId,
+        'comments': comments,
+      },
+    );
+    if (response.statusCode != null &&
+        response.statusCode! >= 200 &&
+        response.statusCode! <= 299 &&
+        response.data != null) {
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      return Map<String, dynamic>.from(data as Map);
+    }
+    return null;
   }
 }

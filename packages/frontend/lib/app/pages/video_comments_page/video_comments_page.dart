@@ -69,6 +69,7 @@ class VideoCommentsPage extends GetView<VideoCommentsPageController> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: keywordsController,
+                    style: Theme.of(context).textTheme.titleLarge,
                     decoration: const InputDecoration(
                       labelText: 'keywords',
                       hintText: 'Ex: flutter performance android',
@@ -423,6 +424,9 @@ class VideoCommentsPage extends GetView<VideoCommentsPageController> {
                                     comment: comment.snippet.topLevelComment,
                                     replies: comment.replies?.comments,
                                     favorited: commentFavorited,
+                                    momentTimestamp: controller
+                                        .commentMomentMatches[comment.id]
+                                        ?.timestamp,
                                     onFavoriteTap: () {
                                       if (!commentFavorited) {
                                         _favoritesController.addCommentFavorite(

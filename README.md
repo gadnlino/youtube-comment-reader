@@ -38,7 +38,8 @@ npm install
 npm run deploy:dev
 ```
 
-Requisitos: Docker, AWS CLI, modelo em `packages/lambdas/sentiment_analysis/models/`. Ver [`infra/README.md`](infra/README.md).
+Requisitos: Docker, AWS CLI, modelo em `packages/lambdas/sentiment_analysis/models/`.  
+`npm run deploy:dev` / `deploy:all` publica sentimento + matcher e faz um único CDK deploy. Ver [`infra/README.md`](infra/README.md).
 
 ### Avaliação Python
 

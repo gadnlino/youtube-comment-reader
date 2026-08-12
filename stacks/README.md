@@ -13,14 +13,15 @@ Stack CDK que provisiona API Gateway, DynamoDB (cache), Lambdas TypeScript (`ycv
 | `YouTubeCommentReaderBackendStack.ts` | Stack principal (recursos e outputs) |
 | `../cdk.ts` | Entrada CDK (`ENV_NAME`, conta/região) |
 
-A Lambda de sentimento usa `IMAGE_DIGEST` (env no deploy ou valor em código) para fixar a imagem ECR.
+A Lambda de sentimento usa `IMAGE_DIGEST`; a de moment matching usa `MATCHER_IMAGE_DIGEST` (ambas via env no deploy ou fallback em código).
 
 ## Como usar
 
-Normalmente via [`../infra/deploy-with-sentiment.sh`](../infra/deploy-with-sentiment.sh):
-
 ```bash
-npm run deploy:dev
+npm run deploy:dev       # all images + CDK → infra/deploy-all.sh
+npm run deploy:all       # idem
+npm run deploy:sentiment # sentiment only
+npm run deploy:matcher   # matcher only
 ```
 
 Sintetizar sem deploy: `npx cdk synth` (na raiz).
